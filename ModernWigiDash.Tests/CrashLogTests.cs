@@ -56,6 +56,34 @@ public class CrashLogTests
     }
 
     [TestMethod]
+    public void Append_UnpairedSurrogate_WritesReplacementAndDoesNotThrow()
+    {
+        string path = TempPath();
+        CrashLog.LogPath = path;
+
+        CrashLog.Append(new InvalidOperationException("bad \uD835"), handled: false);
+
+        string content = File.ReadAllText(path);
+        StringAssert.Contains(content, "InvalidOperationException", "the exception type must survive malformed message text");
+        StringAssert.Contains(content, "bad \uFFFD", "the malformed message must become exactly one U+FFFD");
+        File.Delete(path);
+    }
+
+    [TestMethod]
+    public void Append_UsesUtf8WithoutBom()
+    {
+        string path = TempPath();
+        CrashLog.LogPath = path;
+
+        CrashLog.Append(new InvalidOperationException("bom check"), handled: false);
+
+        byte[] bytes = File.ReadAllBytes(path);
+        Assert.IsFalse(bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF,
+            "the existing BOM-less crash-log format must stay unchanged");
+        File.Delete(path);
+    }
+
+    [TestMethod]
     public void Append_LockedFile_AbsorbsTheFaultSilently()
     {
         // A directory at the log path makes File.AppendAllText throw an

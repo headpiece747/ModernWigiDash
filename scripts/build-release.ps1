@@ -120,6 +120,7 @@ $publishArgs = @(
 if (-not [string]::IsNullOrWhiteSpace($Version)) {
     $fileVer = ($Version -split '[-+]')[0]
     $publishArgs += "-p:InformationalVersion=$Version"
+    $publishArgs += "-p:IncludeSourceRevisionInInformationalVersion=false"
     # The csproj pins <Version>0.0.0</Version> so dev builds parse as
     # unversioned (AppVersion -> IsDevBuild -> updater off); that also pins
     # the Windows FileVersion resource to 0.0.0. Stamp it explicitly so

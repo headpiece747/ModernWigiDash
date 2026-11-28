@@ -30,13 +30,31 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - name: Verify harness hygiene dependencies
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not (Get-Module -ListAvailable PSScriptAnalyzer | Sort-Object Version -Descending | Select-Object -First 1)) {
+            Install-Module PSScriptAnalyzer -Scope CurrentUser -Force
+          }
+          if (-not (Get-Module -ListAvailable Pester | Where-Object { $_.Version.Major -ge 5 } | Sort-Object Version -Descending | Select-Object -First 1)) {
+            Install-Module Pester -Scope CurrentUser -Force -SkipPublisherCheck -MinimumVersion 5.0.0
+          }
+
       - name: Verify Quality Gates
         shell: pwsh
         run: |
           ./scripts/run-gates.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          ./scripts/ps-hygiene.ps1
+          $hygieneOutput = & ./scripts/ps-hygiene.ps1 2>&1 | Out-String
+          Write-Host $hygieneOutput
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($hygieneOutput -match 'Skipping' -or
+              $hygieneOutput -notmatch 'ps1 files pure ASCII' -or
+              $hygieneOutput -notmatch 'analyzer clean' -or
+              $hygieneOutput -notmatch 'ps-hygiene: \d+ test\(s\) passed') {
+            throw 'Harness hygiene did not complete every required pass.'
+          }
 
       - name: Build release zip
         shell: pwsh
@@ -44,7 +62,8 @@ jobs:
           $tag = if ("${{ github.ref_type }}" -eq "tag") { "${{ github.ref_name }}" } else { "${{ inputs.tag }}" }
           if ([string]::IsNullOrWhiteSpace($tag)) { throw "Provide a tag input for a manual release, or push a v* tag." }
           $version = $tag.TrimStart('v', 'V')
-          ./scripts/build-release.ps1 -Version $version
+          # Keep CI on the telemetry versions validated in the release record.
+          ./scripts/build-release.ps1 -Version $version -LhsVersion "0.3.4" -PresentMonVersion "2.6.0"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Publish GitHub Release

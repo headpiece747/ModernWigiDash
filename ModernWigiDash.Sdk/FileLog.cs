@@ -25,6 +25,8 @@ namespace ModernWigiDash.Sdk;
 public static class FileLog
 {
     private static readonly Lock Gate = new();
+    // External text can contain malformed UTF-16; best-effort logging must not throw.
+    internal static readonly UTF8Encoding LogEncoding = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: false);
     private static StreamWriter? _writer;
     private static int _bufferedBytes;
     private static long _lastFlushTicks;
@@ -99,7 +101,7 @@ public static class FileLog
                 // Count the UTF-8 bytes (what actually hits the disk), not the
                 // string length â€” a line of multi-byte characters otherwise
                 // underestimates the flush threshold.
-                _bufferedBytes += Encoding.UTF8.GetByteCount(line) + 2;
+                _bufferedBytes += LogEncoding.GetByteCount(line) + 2;
 
                 var now = Stopwatch.GetTimestamp();
                 if (_bufferedBytes >= FlushThresholdBytes ||
@@ -156,7 +158,7 @@ public static class FileLog
         // open) so the file is never appended past the cap from a fresh start.
         TryRotateIfNeeded();
 
-        var writer = new StreamWriter(new FileStream(_logPath, FileMode.Append, FileAccess.Write, FileShare.ReadWrite));
+        var writer = new StreamWriter(new FileStream(_logPath, FileMode.Append, FileAccess.Write, FileShare.ReadWrite), LogEncoding);
         _lastFlushTicks = Stopwatch.GetTimestamp();
         return writer;
     }

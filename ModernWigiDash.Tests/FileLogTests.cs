@@ -95,6 +95,100 @@ public class FileLogTests
     }
 
     [TestMethod]
+    [DataRow('\uD835')]
+    [DataRow('\uDD99')]
+    public void Write_UnpairedSurrogate_DoesNotThrowAndLoggingRecovers(char surrogate)
+    {
+        // Arrange: the 64-code-unit title buffer can leave half a surrogate pair
+        // as the title's 63rd code unit. Open the writer first, as in the field.
+        string malformedTitle = $"fg='{new string('x', 62)}{surrogate}'";
+        FileLog.Write("before malformed UTF-16");
+
+        // Act: the malformed line and the flush must not escape, and the next
+        // diagnostic must still reach disk.
+        FileLog.Write($"[FRAMETIME-DIAG] {malformedTitle}");
+        FileLog.Flush();
+        FileLog.Write("write after malformed UTF-16");
+        FileLog.Flush();
+
+        // Assert
+        string content = ReadLog(_logPath);
+        Assert.IsTrue(content.Contains($"[FRAMETIME-DIAG] fg='{new string('x', 62)}\uFFFD'"),
+            "exactly one malformed code unit must become U+FFFD while its neighbors stay intact");
+        Assert.IsTrue(content.Contains("write after malformed UTF-16"), "logging must remain usable after malformed input");
+    }
+
+    [TestMethod]
+    public void Write_UnpairedSurrogate_AfterWriterReopen_DoesNotThrow()
+    {
+        // Arrange: changing the path disposes the writer; the next write must
+        // open a replacement-safe writer through the same construction path.
+        string reopenedPath = Path.Combine(_tempDir, "reopened.log");
+        FileLog.Write("before path change");
+        FileLog.LogPath = reopenedPath;
+
+        // Act
+        FileLog.Write("fg='title \uD835'");
+        FileLog.Flush();
+        FileLog.Write("write after reopen");
+        FileLog.Flush();
+
+        // Assert
+        string content = ReadLog(reopenedPath);
+        Assert.IsTrue(content.Contains('\uFFFD'), "the reopened writer must replace malformed UTF-16");
+        Assert.IsTrue(content.Contains("write after reopen"), "the reopened writer must remain usable");
+    }
+
+    [TestMethod]
+    public void Write_ValidSurrogatePair_PreservesUnicode()
+    {
+        // Arrange
+        const string message = "fg='raccoon \uD83E\uDD99'";
+
+        // Act
+        FileLog.Write(message);
+        FileLog.Flush();
+
+        // Assert
+        Assert.IsTrue(ReadLog(_logPath).Contains(message), "a valid surrogate pair must reach disk unchanged");
+    }
+
+    [TestMethod]
+    public void Write_SurrogatePairSplitByLineCap_DoesNotThrow()
+    {
+        // Arrange: the sanitizer keeps 2,000 UTF-16 code units, which can retain
+        // the high half of this pair and drop the low half.
+        string message = new string('x', LogLine.MaxLineLength - 1) + "\uD83E\uDD99";
+
+        // Act
+        FileLog.Write(message);
+        FileLog.Flush();
+        FileLog.Write("write after split pair");
+        FileLog.Flush();
+
+        // Assert
+        string content = ReadLog(_logPath);
+        Assert.IsTrue(content.Contains(new string('x', LogLine.MaxLineLength - 1) + "\uFFFD"),
+            "the split pair must produce exactly one U+FFFD and preserve the preceding text");
+        Assert.IsTrue(content.Contains("write after split pair"), "logging must continue after the line-cap split");
+    }
+
+    [TestMethod]
+    public void Write_UsesUtf8WithoutBom()
+    {
+        // Act
+        FileLog.Write("bom check");
+        FileLog.Flush();
+
+        // Assert
+        using var stream = new FileStream(_logPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        using var reader = new BinaryReader(stream);
+        byte[] bytes = reader.ReadBytes((int)stream.Length);
+        Assert.IsFalse(bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF,
+            "the existing BOM-less log format must stay unchanged");
+    }
+
+    [TestMethod]
     public void Write_FileOverRotationCap_RotatesToDotOneAndContinuesFresh()
     {
         // Seed an oversized file directly; the size check runs on a write

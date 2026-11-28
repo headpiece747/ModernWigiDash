@@ -176,6 +176,47 @@ public class TeardownPlanTests
     }
 
     [TestMethod]
+    public void FatalLoggingPaths_MalformedExceptionMessage_DoNotThrowAndRecover()
+    {
+        // The real unhandled-exception handlers append to crash.log first, then
+        // write and flush the display log. Drive that order with malformed text.
+        string dir = Path.Combine(Path.GetTempPath(), $"wmd-fatal-paths-{Guid.NewGuid():N}");
+        string displayPath = Path.Combine(dir, "display_device.log");
+        string crashPath = Path.Combine(dir, "crash.log");
+        Directory.CreateDirectory(dir);
+        string originalDisplayPath = FileLog.LogPath;
+        string originalCrashPath = CrashLog.LogPath;
+        try
+        {
+            FileLog.LogPath = displayPath;
+            CrashLog.LogPath = crashPath;
+            var exception = new InvalidOperationException("bad \uD835");
+
+            CrashLog.Append(exception, handled: false);
+            FileLog.Write("pending malformed display text \uD835");
+            AppClass.WriteFatalLine(exception);
+            FileLog.Write("write after malformed fatal entry");
+            FileLog.Flush();
+            CrashLog.Append(new InvalidOperationException("after"), handled: false);
+
+            string display = TestFiles.ReadLogFile(displayPath);
+            string crash = File.ReadAllText(crashPath);
+            StringAssert.Contains(display, "=== FATAL unhandled === InvalidOperationException");
+            StringAssert.Contains(display, "pending malformed display text \uFFFD");
+            StringAssert.Contains(display, "write after malformed fatal entry");
+            StringAssert.Contains(crash, "bad \uFFFD");
+            StringAssert.Contains(crash, "after");
+        }
+        finally
+        {
+            FileLog.LogPath = originalDisplayPath;
+            CrashLog.LogPath = originalCrashPath;
+            try { Directory.Delete(dir, recursive: true); }
+            catch (IOException) { /* best-effort: FileLog may still hold the stream */ }
+        }
+    }
+
+    [TestMethod]
     public void BuildTeardownPlan_TrayDisposeLandsAfterTheProfilePersist()
     {
         TeardownPlan plan = Plan;

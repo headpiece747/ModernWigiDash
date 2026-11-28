@@ -31,7 +31,7 @@ internal static class CrashLog
         try
         {
             FileLog.RotateIfOverCap(LogPath);
-            File.AppendAllText(LogPath, msg);
+            File.AppendAllText(LogPath, msg, FileLog.LogEncoding);
         }
         catch (IOException)
         {
