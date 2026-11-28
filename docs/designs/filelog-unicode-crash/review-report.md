@@ -39,6 +39,8 @@
 | CR3 | Major | EGM review | Crash-log synchronization wording | FIX | Corrected the review to state that `CrashLog` retains per-call append behavior and adds no cross-log synchronization. |
 | H1 | - | Hardware validation | Physical pass 1 | PASS | WinUSB connected, direct malformed `U+D835` title logged as U+FFFD (`EF BF BD`), frames continued past #1020, app responsive, no crash log. |
 | H2 | - | Hardware validation | Physical pass 2 | PASS | Fresh default-state launch, WinUSB connected, malformed-title path survived again, frames continued, app responsive, no crash log. Vendor service restored afterward. |
+| H3 | - | Hardware validation | Packaged v0.9.8 | PASS | Full-bundle exe reported 0.9.8, connected over WinUSB, logged U+FFFD (`EF BF BD`), sent three post-injection frames, stayed responsive, no crash log; original logs and service restored. |
+| P1 | - | Publication | Workflow 46100719656 | PASS | Release workflow succeeded; full and app-only assets published and read-back verified at 343,193,504 and 114,471,329 bytes. |
 
 ## Notes
 

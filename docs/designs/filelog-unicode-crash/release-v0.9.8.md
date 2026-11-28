@@ -1,6 +1,6 @@
 # Release v0.9.8
 
-Status: approved
+Status: published
 Owner: User
 
 ## Target
@@ -73,9 +73,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command "& .\scripts\ref-check.ps
 6. [x] Recorded local preflight evidence above using the wildcard artifact name `ModernWigiDash-v0.9.8*.zip`. Local zips are preflight evidence only; CI rebuilds and publishes its own artifacts.
 7. [x] Re-ran the exact six-document ref-check while the new zips existed: clean, six docs checked, no stale references.
 8. [x] Deleted only the two v0.9.8 zip paths created by this run. All older artifacts remain untouched.
-9. [ ] Run `scripts/run-gates.ps1 -Label "v0.9.8 release-ready"` as the final executable check. Its `.audit/gates.tsv` row is the final gate evidence. Freeze this record only from this gate through the release commit.
-10. [ ] Verify `git config --get core.hooksPath` returns `scripts/hooks`. Stage exactly the manifest below and commit immediately while the gate is fresh. If the hook reports a stale gate, repeat step 9 and commit again.
-11. [ ] Stop. Do not create or move a tag and do not push until User explicitly approves publication.
+9. [x] Ran `scripts/run-gates.ps1 -Label "v0.9.8 release-ready"` at 2026-11-28 02:00:25Z: build 0 warnings/0 errors, 3,107 tests passed/0 failed, format clean.
+10. [x] Verified `core.hooksPath=scripts/hooks`, staged only the manifest, and committed `453058c` while the gate was fresh. Lone-CR and user-data guards passed.
+11. [x] User approved publication. Created annotated tag `v0.9.8` at `453058c` and pushed `master` plus the tag. The Release workflow completed successfully.
 
 ## Staging manifest
 
@@ -93,15 +93,28 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command "& .\scripts\ref-check.ps
 
 No other path is staged.
 
+## Publication evidence
+
+- Annotated tag `v0.9.8` points to `453058ce07c6da3bbb26378bff49d79ea8349da7`.
+- Release: https://github.com/headpiece747/ModernWigiDash/releases/tag/v0.9.8
+- Workflow run: `46100719656`, https://github.com/headpiece747/ModernWigiDash/actions/runs/46100719656
+- Workflow window: 2026-11-28 03:00:04Z to 03:07:51Z; conclusion `success`.
+- CI used LibreHardwareService `0.3.4` and PresentMon `2.6.0` through the explicit workflow pins.
+- CI artifact shape: full 327.3 MB, app-only 109.2 MB, ratio 3.00x.
+- CI sandbox result: `Release package sandbox smoke verification PASSED.`
+- Published full asset: ModernWigiDash-v0.9.8-win-x64.zip, 343,193,504 bytes; workflow read-back verification passed.
+- Published app-only asset: ModernWigiDash-v0.9.8-app-only.zip, 114,471,329 bytes; workflow read-back verification passed.
+- Release-note credit step passed. CI rebuilt independently, so published sizes differ from the local preflight sizes recorded above.
+
 ## Post-publication phase
 
 After an approved tag push or manual dispatch completes:
 
-1. Record the workflow run ID, resolved telemetry versions, artifact sizes, sandbox result, and published-asset verification in this record.
-2. Re-run the six-document ref-check and `scripts/run-gates.ps1 -Label "v0.9.8 release record"` at the new HEAD.
-3. Create a separate documentation-only commit for the release record and gate trail.
+1. [x] Recorded the workflow run ID, telemetry pins, artifact sizes, sandbox result, and published-asset verification above.
+2. [x] Re-ran the six-document ref-check and `scripts/run-gates.ps1 -Label "v0.9.8 release record"` at `453058c`: ref-check clean, build 0 warnings/0 errors, 3,107 tests passed/0 failed, format clean.
+3. [x] Created and pushed this documentation-only commit for the release record and gate trail.
 
-The release is not complete until this phase is recorded.
+The release is published; this documentation commit closes the record.
 
 ## Release ownership
 

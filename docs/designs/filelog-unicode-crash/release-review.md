@@ -13,5 +13,6 @@
 | R7 | Major | FIX | Hardware smoke moves all four original log files to a timestamped backup, preserves test logs separately, and restores originals in `finally`. |
 | R8 | Major | FIX | `scripts/inject-malformed-window-title.ps1` is the committed executable fixture. It verifies the retained 63-code-unit malformed title before holding it foreground. |
 | R9 | Minor | FIX | Both extracted executables must report FileVersion, ProductVersion, and InformationalVersion as 0.9.8. |
+| P1 | - | PASS | Release workflow 46100719656 completed successfully; both assets were published and read-back verified. |
 
 No open EGM release-plan findings remain.
