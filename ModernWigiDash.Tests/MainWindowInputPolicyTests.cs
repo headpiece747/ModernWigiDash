@@ -81,4 +81,39 @@ public class MainWindowInputPolicyTests
             new Point(200, -5), new Size(400, 600)),
             "a click left or above a panel edge is outside it and must deselect");
     }
+
+    // ── DIP-to-framebuffer pointer mapping ──
+
+    [TestMethod]
+    public void ToFramebufferPoint_ExactFramebufferSize_ReturnsIdentity()
+    {
+        var mapped = MainWindowInputPolicy.ToFramebufferPoint(
+            new Point(508, 296),
+            new Size(DisplayGeometry.FramebufferWidth, DisplayGeometry.FramebufferHeight));
+
+        Assert.AreEqual(508.0, mapped.X, 1e-6);
+        Assert.AreEqual(296.0, mapped.Y, 1e-6);
+    }
+
+    [TestMethod]
+    public void ToFramebufferPoint_BorderInsetPreviewSize_ScalesToFullFramebuffer()
+    {
+        // PreviewFrame is 1016x592 with BorderThickness=1, leaving SkiaCanvas at 1014x590 DIPs.
+        var mapped = MainWindowInputPolicy.ToFramebufferPoint(
+            new Point(1014, 590),
+            new Size(1014, 590));
+
+        Assert.AreEqual(DisplayGeometry.FramebufferWidth, mapped.X, 1e-6);
+        Assert.AreEqual(DisplayGeometry.FramebufferHeight, mapped.Y, 1e-6);
+    }
+
+    [TestMethod]
+    public void ToFramebufferPoint_NonPositiveOrNaNElementSize_FallsBackToInputPoint()
+    {
+        var input = new Point(123, 45);
+        Assert.AreEqual(input, MainWindowInputPolicy.ToFramebufferPoint(input, new Size(0, 590)));
+        Assert.AreEqual(input, MainWindowInputPolicy.ToFramebufferPoint(input, new Size(1014, 0)));
+        Assert.AreEqual(input, MainWindowInputPolicy.ToFramebufferPoint(input, new Size(double.NaN, 590)));
+        Assert.AreEqual(input, MainWindowInputPolicy.ToFramebufferPoint(input, new Size(1014, double.NaN)));
+    }
 }

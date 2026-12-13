@@ -931,8 +931,16 @@ public partial class MainWindow : Window, ISettingsHubHost, IProfileExportHost, 
     {
         // Pure draw: the FramePump composed this buffer and queued it for
         // delivery on this tick, so what is drawn is exactly what was sent.
-        e.Surface.Canvas.DrawBitmap(_compositor.FrameBuffer, 0, 0, FrameSamplingOptions);
+        // Draw into e.Info.Rect (physical pixels) so the 1016x592 framebuffer
+        // fills the SKElement at any Windows DPI scaling instead of shrinking
+        // into the top-left corner at >100% DPI.
+        e.Surface.Canvas.DrawBitmap(_compositor.FrameBuffer, e.Info.Rect, FrameSamplingOptions);
     }
+
+    private Point GetFramebufferPosition(MouseEventArgs e)
+        => MainWindowInputPolicy.ToFramebufferPoint(
+            e.GetPosition(SkiaCanvas),
+            new Size(SkiaCanvas.ActualWidth, SkiaCanvas.ActualHeight));
 
     private void OnWindowPreviewMouseDown(object _, MouseButtonEventArgs e)
     {
@@ -953,7 +961,7 @@ public partial class MainWindow : Window, ISettingsHubHost, IProfileExportHost, 
         // Capture the mouse so a drag that leaves the canvas still delivers
         // Move/Up to the gesture machine and edit-mode manipulation.
         SkiaCanvas.CaptureMouse();
-        var pos = e.GetPosition(SkiaCanvas);
+        var pos = GetFramebufferPosition(e);
 
         // The controller owns the press policy: hit-test → select → begin a
         // manipulation or feed the shared gesture machine (page navigation +
@@ -966,7 +974,7 @@ public partial class MainWindow : Window, ISettingsHubHost, IProfileExportHost, 
     private void SkiaCanvas_MouseMove(object sender, MouseEventArgs e)
     {
         if (!_isMouseDown) return;
-        var pos = e.GetPosition(SkiaCanvas);
+        var pos = GetFramebufferPosition(e);
 
         // A manipulation consumes the sample; otherwise the controller feeds
         // the machine (page navigation + widget touch routing). The refresh
@@ -976,7 +984,7 @@ public partial class MainWindow : Window, ISettingsHubHost, IProfileExportHost, 
 
     private void SkiaCanvas_MouseUp(object sender, MouseButtonEventArgs e)
     {
-        var pos = e.GetPosition(SkiaCanvas);
+        var pos = GetFramebufferPosition(e);
 
         // A manipulation gesture never reaches the gesture machine — it stays
         // wholly in the input controller (resize / drag / icon-drag). A plain
